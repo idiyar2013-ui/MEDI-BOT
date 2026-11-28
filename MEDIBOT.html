@@ -1,0 +1,613 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>MEDIBOT</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: sticky top bar with tabs; one calm column per section; soft teal/sage palette, medical but not clinical. */
+:root{
+  --bg:#f3f7f6; --surface:#ffffff; --fg:#1e2f33; --muted:#5b6e72; --line:#d9e3e2;
+  --pri:#3d8a85; --pri-d:#2d6d69; --on-pri:#ffffff; --soft:#e2f0ee;
+  --info:#4f7fa3; --info-bg:#e6eff6;
+  --warn:#a8741c; --warn-bg:#fbf0d9;
+  --bad:#b0463d; --bad-bg:#f8e3e0;
+  --ok:#3f8556; --ok-bg:#e3f1e7;
+  --map-land:#eaf1ee; --map-road:#ffffff; --map-water:#cfe3ee; --map-park:#d6e8d6;
+  --display:'Manrope','Segoe UI',sans-serif; --body:'Inter',system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#1f2c2f; --surface:#2a393c; --fg:#e5eeee; --muted:#a3b5b7; --line:#3b4d50;
+  --pri:#6bb4ad; --pri-d:#8ccbc5; --on-pri:#16302d; --soft:#31494b;
+  --info:#86b3d4; --info-bg:#2c4252;
+  --warn:#e0b25f; --warn-bg:#4a4129;
+  --bad:#ee9a91; --bad-bg:#4f3330;
+  --ok:#8ccf9f; --ok-bg:#2b4636;
+  --map-land:#2f4044; --map-road:#3d5256; --map-water:#2f4a5a; --map-park:#33503f; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#1f2c2f; --surface:#2a393c; --fg:#e5eeee; --muted:#a3b5b7; --line:#3b4d50;
+  --pri:#6bb4ad; --pri-d:#8ccbc5; --on-pri:#16302d; --soft:#31494b;
+  --info:#86b3d4; --info-bg:#2c4252;
+  --warn:#e0b25f; --warn-bg:#4a4129;
+  --bad:#ee9a91; --bad-bg:#4f3330;
+  --ok:#8ccf9f; --ok-bg:#2b4636;
+  --map-land:#2f4044; --map-road:#3d5256; --map-water:#2f4a5a; --map-park:#33503f; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:16px/1.6 var(--body);margin:0}
+.wrap{max-width:960px;margin-inline:auto;padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px))}
+h1,h2,h3{font-family:var(--display);line-height:1.2;margin:0;text-wrap:balance}
+h2{font-size:clamp(1.4rem,3.2vw,1.8rem);margin-bottom:6px}
+h3{font-size:1.05rem}
+p{margin:0}
+a{color:var(--pri-d)}
+:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
+.muted{color:var(--muted)}
+.small{font-size:.85rem}
+
+/* top bar */
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--surface)}
+header.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--surface);border-bottom:1px solid var(--line)}
+.bar .wrap{display:flex;align-items:center;gap:16px;padding-block:10px}
+.logo{font-family:var(--display);font-weight:800;font-size:1.25rem;display:flex;align-items:center;gap:8px;text-decoration:none;color:var(--fg);flex:none}
+.logo svg{width:28px;height:28px}
+nav.tabs{display:flex;gap:4px;overflow-x:auto;min-width:0;scrollbar-width:none}
+nav.tabs a{white-space:nowrap;text-decoration:none;color:var(--muted);font-weight:600;font-size:.92rem;padding:8px 14px;border-radius:999px}
+nav.tabs a[aria-current=page]{background:var(--soft);color:var(--pri-d)}
+nav.tabs a:hover{color:var(--fg)}
+
+.sos{background:var(--bad-bg);color:var(--bad);font-size:.88rem;font-weight:600}
+.sos .wrap{padding-block:7px;display:flex;flex-wrap:wrap;gap:4px 16px;justify-content:center}
+
+section.pane{padding-block:28px 48px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px}
+.stack{display:grid;gap:16px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.grid2>*{min-width:0}
+
+/* form bits */
+label.l,legend{display:block;font-size:.82rem;font-weight:600;color:var(--muted);margin-bottom:6px;padding:0}
+fieldset{border:0;margin:0;padding:0}
+input[type=text],input[type=tel],input[type=email],input[type=time],select,textarea{width:100%;font:inherit;color:var(--fg);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px}
+input.bad{border-color:var(--bad)}
+.err{color:var(--bad);font-size:.8rem;margin-top:4px;min-height:1em}
+.btn{font:600 .95rem var(--body);background:var(--pri);color:var(--on-pri);border:0;border-radius:10px;padding:11px 18px;cursor:pointer}
+.btn:hover{filter:brightness(1.07)}
+.btn.ghost{background:transparent;color:var(--pri-d);border:1.5px solid var(--line)}
+.btn.small{padding:7px 12px;font-size:.85rem}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+
+/* chips */
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{position:relative}
+.chip input{position:absolute;inset:0;opacity:0;cursor:pointer;margin:0}
+.chip span{display:block;border:1.5px solid var(--line);background:var(--surface);border-radius:999px;padding:7px 14px;font-size:.9rem}
+.chip input:checked+span{background:var(--soft);border-color:var(--pri);color:var(--pri-d);font-weight:600}
+.chip input:focus-visible+span{outline:3px solid var(--pri);outline-offset:2px}
+.chip.red input:checked+span{background:var(--bad-bg);border-color:var(--bad);color:var(--bad)}
+.group-title{font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700;margin:18px 0 8px}
+
+/* alerts */
+.alert{border-radius:14px;padding:16px 18px;display:grid;gap:4px}
+.alert.bad{background:var(--bad-bg);color:var(--bad);border:1.5px solid var(--bad)}
+.alert.warn{background:var(--warn-bg);color:var(--warn)}
+.alert.info{background:var(--info-bg);color:var(--info)}
+.alert.ok{background:var(--ok-bg);color:var(--ok)}
+.alert strong{font-family:var(--display);font-size:1.15rem}
+.alert p{color:inherit}
+.alert .row a{font-weight:700}
+
+/* results */
+.res{border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:8px;background:var(--surface)}
+.res header{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap}
+.badge{font-size:.75rem;font-weight:700;padding:3px 10px;border-radius:999px;white-space:nowrap}
+.badge.mild{background:var(--ok-bg);color:var(--ok)}
+.badge.doctor{background:var(--info-bg);color:var(--info)}
+.badge.urgent{background:var(--warn-bg);color:var(--warn)}
+.badge.emergency{background:var(--bad-bg);color:var(--bad)}
+.meter{height:6px;border-radius:6px;background:var(--line);overflow:hidden}
+.meter i{display:block;height:100%;background:var(--pri)}
+.res ul{margin:0;padding-left:1.2em;color:var(--muted);font-size:.92rem}
+.res .lbl{font-size:.78rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+
+/* map */
+.mapbox{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--map-land)}
+.mapbox svg{display:block;width:100%;height:auto}
+.pt{cursor:pointer}
+.pt:focus-visible circle.ring{stroke:var(--fg);stroke-width:3}
+.pt.sel circle.ring{stroke:var(--fg);stroke-width:3}
+.maplist{display:grid;gap:8px;margin-top:14px}
+.maplist button{text-align:left;font:inherit;color:var(--fg);background:var(--surface);border:1.5px solid var(--line);border-radius:12px;padding:10px 14px;cursor:pointer;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.maplist button[aria-pressed=true]{border-color:var(--pri);background:var(--soft)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.85rem;color:var(--muted)}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+
+/* reminders / log */
+.item{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--surface)}
+.item b{font-variant-numeric:tabular-nums}
+.days{display:flex;gap:6px;flex-wrap:wrap}
+.days label{position:relative}
+.days input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.days span{display:block;width:38px;text-align:center;padding:6px 0;border:1.5px solid var(--line);border-radius:8px;font-size:.82rem}
+.days input:checked+span{background:var(--soft);border-color:var(--pri);color:var(--pri-d);font-weight:700}
+.days input:focus-visible+span{outline:3px solid var(--pri)}
+.bigsafe{width:100%;padding:22px;font:800 1.3rem var(--display);background:var(--ok);color:var(--surface);border:0;border-radius:16px;cursor:pointer}
+.bigsafe:hover{filter:brightness(1.06)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--ok);margin-right:8px}
+
+footer{border-top:1px solid var(--line);padding-block:24px 40px;color:var(--muted);font-size:.85rem}
+@media (max-width:720px){
+  .grid2{grid-template-columns:1fr}
+  .bar .wrap{gap:8px}
+  .logo span{display:none}
+}
+@media (prefers-reduced-motion:no-preference){.chip span,.btn{transition:background .15s,border-color .15s}}
+</style>
+
+<div class="sos"><div class="wrap"><span>Скорая помощь: 103</span><span>Единый номер: 112</span></div></div>
+
+<header class="bar"><div class="wrap">
+  <a class="logo" href="#check" aria-label="MEDIBOT">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="var(--pri)"/><path d="M13 7h6v6h6v6h-6v6h-6v-6H7v-6h6z" fill="var(--on-pri)"/></svg>
+    <span>MEDIBOT</span>
+  </a>
+  <nav class="tabs" aria-label="Разделы">
+    <a href="#check" data-t="check">Симптомы</a>
+    <a href="#map" data-t="map">Больницы</a>
+    <a href="#reminders" data-t="reminders">Напоминания</a>
+    <a href="#safe" data-t="safe">Я в безопасности</a>
+    <a href="#profile" data-t="profile">Профиль</a>
+  </nav>
+</div></header>
+
+<div id="dueBox" class="wrap" style="padding-top:14px" hidden></div>
+
+<main class="wrap">
+
+<!-- СИМПТОМЫ -->
+<section class="pane" id="p-check">
+  <h2>Проверка симптомов</h2>
+  <p class="muted" style="margin-bottom:16px;max-width:62ch">Отметьте, что вас беспокоит. MEDIBOT подскажет, какие состояния возможны и насколько срочно нужен врач. Это справка, а не диагноз.</p>
+  <div class="stack">
+    <div class="card">
+      <div class="grid2" style="margin-bottom:6px">
+        <div><label class="l" for="who">Для кого проверка</label>
+          <select id="who"><option value="adult">Для взрослого</option><option value="child">Для ребёнка (до 18 лет)</option></select></div>
+        <div><label class="l" for="dur">Как давно</label>
+          <select id="dur"><option>Меньше суток</option><option>1–3 дня</option><option>Больше 3 дней</option><option>Больше недели</option></select></div>
+      </div>
+      <div id="symBox"></div>
+      <div class="row" style="margin-top:20px">
+        <button class="btn" id="go" type="button">Подобрать состояния</button>
+        <button class="btn ghost" id="clr" type="button">Сбросить</button>
+        <span class="muted small" id="cnt">Выбрано: 0</span>
+      </div>
+    </div>
+    <div id="out" class="stack" aria-live="polite"></div>
+  </div>
+</section>
+
+<!-- КАРТА -->
+<section class="pane" id="p-map" hidden>
+  <h2>Больницы и аптеки рядом</h2>
+  <p class="muted" style="margin-bottom:16px;max-width:62ch">Схема района с примерами точек. Настоящие адреса и маршруты откройте кнопками ниже.</p>
+  <div class="stack">
+    <div class="row">
+      <div class="chips" id="mapFilter" role="group" aria-label="Фильтр точек"></div>
+    </div>
+    <div class="mapbox"><svg id="map" viewBox="0 0 600 400" role="img" aria-label="Схематичная карта с точками больниц"></svg></div>
+    <div class="legend" id="legend"></div>
+    <div class="card" id="mapInfo"></div>
+    <div class="maplist" id="mapList"></div>
+    <div class="alert info"><strong>Нужны настоящие адреса?</strong>
+      <p class="small">Точки на схеме показаны для примера и не являются реальными адресами. Найдите ближайшие места в картах:</p>
+      <div class="row" style="margin-top:6px">
+        <a class="btn small" style="text-decoration:none" target="_blank" rel="noopener" href="https://www.google.com/maps/search/больница+рядом">Google Карты: больницы</a>
+        <a class="btn small ghost" style="text-decoration:none" target="_blank" rel="noopener" href="https://www.google.com/maps/search/круглосуточная+аптека+рядом">Круглосуточные аптеки</a>
+        <a class="btn small ghost" style="text-decoration:none" target="_blank" rel="noopener" href="https://2gis.kz/search/больница">2ГИС</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- НАПОМИНАНИЯ -->
+<section class="pane" id="p-reminders" hidden>
+  <h2>Напоминания о лекарствах</h2>
+  <p class="muted" style="margin-bottom:16px;max-width:62ch">Для инсулина, таблеток и замеров сахара или давления. Дозу и время определяет только ваш врач, здесь вы записываете то, что он назначил.</p>
+  <div class="stack">
+    <div class="card">
+      <div class="row" style="margin-bottom:12px">
+        <button class="btn small ghost" type="button" data-preset="Инсулин">+ Инсулин</button>
+        <button class="btn small ghost" type="button" data-preset="Замер сахара">+ Замер сахара</button>
+        <button class="btn small ghost" type="button" data-preset="Таблетки">+ Таблетки</button>
+        <button class="btn small ghost" type="button" data-preset="Замер давления">+ Давление</button>
+      </div>
+      <form id="remForm" class="stack" novalidate>
+        <div class="grid2">
+          <div><label class="l" for="rn">Название</label><input type="text" id="rn" placeholder="Например, Инсулин перед завтраком" autocomplete="off"><div class="err" id="rnErr"></div></div>
+          <div><label class="l" for="rt">Время</label><input type="time" id="rt" value="08:00"></div>
+        </div>
+        <div><label class="l" for="rd">Заметка (доза, как назначил врач)</label><input type="text" id="rd" placeholder="Например, как в назначении врача" autocomplete="off"></div>
+        <fieldset><legend>Дни недели</legend><div class="days" id="days"></div></fieldset>
+        <div><button class="btn" type="submit">Добавить напоминание</button></div>
+      </form>
+    </div>
+    <div class="stack" id="remList"></div>
+    <div class="alert warn"><strong>Важно</strong><p class="small">Напоминания срабатывают, пока эта страница открыта. Для настоящего приложения нужны push-уведомления на телефон, их подключают при публикации. Не пропускайте приём из-за того, что нет сигнала: поставьте будильник на телефоне.</p></div>
+  </div>
+</section>
+
+<!-- Я В БЕЗОПАСНОСТИ -->
+<section class="pane" id="p-safe" hidden>
+  <h2>Я в безопасности</h2>
+  <p class="muted" style="margin-bottom:16px;max-width:62ch">Одно нажатие, чтобы отметить, что с вами всё в порядке. Удобно, если вы живёте один или у вас хроническое заболевание.</p>
+  <div class="stack">
+    <div id="safeStatus"></div>
+    <div class="card stack">
+      <div class="grid2">
+        <div><label class="l" for="st">Где вы</label>
+          <select id="st"><option>Дома</option><option>В пути</option><option>На учёбе или работе</option><option>В больнице</option><option>Другое место</option></select></div>
+        <div><label class="l" for="sn">Заметка (необязательно)</label><input type="text" id="sn" placeholder="Например, самочувствие хорошее" autocomplete="off"></div>
+      </div>
+      <button class="bigsafe" id="safeBtn" type="button">Я в безопасности</button>
+    </div>
+    <div class="card stack">
+      <h3>Контрольное время</h3>
+      <p class="muted small">Если вы не отметитесь до этого времени, приложение покажет тревогу и предложит позвонить вам или вашему контакту.</p>
+      <div class="row">
+        <input type="time" id="due" value="21:00" style="width:auto" aria-label="Контрольное время">
+        <label class="row small" style="gap:8px"><input type="checkbox" id="dueOn"> Включить контроль</label>
+      </div>
+    </div>
+    <div class="stack" id="safeLog"></div>
+    <div class="alert warn"><strong>Что это значит</strong><p class="small">В этой версии отметки хранятся только в вашем браузере. Чтобы близкие реально получали уведомления, нужен сервер и подключённый контакт. Если вам плохо, не ждите: звоните 103 или 112.</p></div>
+  </div>
+</section>
+
+<!-- ПРОФИЛЬ -->
+<section class="pane" id="p-profile" hidden>
+  <h2>Профиль и медкарта</h2>
+  <p class="muted" style="margin-bottom:16px;max-width:62ch">Укажите телефон, почту и номер медкарты, чтобы всё было под рукой. Данные сохраняются только в этом браузере и никуда не отправляются.</p>
+  <form id="pf" class="stack" novalidate>
+    <div class="card stack">
+      <h3>Контакты</h3>
+      <div class="grid2">
+        <div><label class="l" for="pName">Имя</label><input type="text" id="pName" autocomplete="name"></div>
+        <div><label class="l" for="pPhone">Телефон</label><input type="tel" id="pPhone" placeholder="+7 777 123 45 67" autocomplete="tel"><div class="err" id="pPhoneErr"></div></div>
+        <div><label class="l" for="pMail">Почта</label><input type="email" id="pMail" placeholder="name@mail.kz" autocomplete="email"><div class="err" id="pMailErr"></div></div>
+        <div><label class="l" for="pCard">Номер медкарты</label><input type="text" id="pCard" placeholder="Например, 123456" autocomplete="off"></div>
+      </div>
+    </div>
+    <div class="card stack">
+      <h3>Хронические состояния</h3>
+      <div class="chips" id="chronic"></div>
+      <div><label class="l" for="pAll">Аллергии и важные заметки</label><input type="text" id="pAll" placeholder="Например, аллергия на пенициллин" autocomplete="off"></div>
+    </div>
+    <div class="card stack">
+      <h3>Контакт на случай экстренной ситуации</h3>
+      <div class="grid2">
+        <div><label class="l" for="eName">Имя (мама, друг, врач)</label><input type="text" id="eName" autocomplete="off"></div>
+        <div><label class="l" for="ePhone">Телефон</label><input type="tel" id="ePhone" autocomplete="off"><div class="err" id="ePhoneErr"></div></div>
+      </div>
+    </div>
+    <div class="row"><button class="btn" type="submit">Сохранить профиль</button><span id="pfOk" class="small" style="color:var(--ok)"></span></div>
+  </form>
+</section>
+</main>
+
+<footer><div class="wrap">
+  <p><b>MEDIBOT не ставит диагноз и не заменяет врача.</b> Подсказки основаны на общих симптомах и могут ошибаться. При ухудшении, сильной боли, затруднённом дыхании или потере сознания сразу вызывайте скорую: 103 или 112. Лекарства принимайте только по инструкции и после консультации с врачом или фармацевтом. Детям лекарства назначает только врач.</p>
+</div></footer>
+
+<script>
+(function(){
+'use strict';
+/* ---------- storage ---------- */
+var mem={};
+var store={
+  get:function(k,d){try{var v=localStorage.getItem('medibot.'+k);return v?JSON.parse(v):(k in mem?mem[k]:d)}catch(e){return k in mem?mem[k]:d}},
+  set:function(k,v){mem[k]=v;try{localStorage.setItem('medibot.'+k,JSON.stringify(v))}catch(e){}}
+};
+function $(id){return document.getElementById(id)}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function pad(n){return n<10?'0'+n:''+n}
+function today(){var d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+function hm(d){return pad(d.getHours())+':'+pad(d.getMinutes())}
+
+/* ---------- tabs ---------- */
+var tabs=['check','map','reminders','safe','profile'];
+function route(){
+  var h=(location.hash||'#check').slice(1);if(tabs.indexOf(h)<0)h='check';
+  tabs.forEach(function(t){$('p-'+t).hidden=t!==h});
+  document.querySelectorAll('nav.tabs a').forEach(function(a){
+    if(a.dataset.t===h)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  if(h==='map')drawMap();
+  if(h==='safe')renderSafe();
+}
+window.addEventListener('hashchange',route);
+
+/* ---------- symptoms ---------- */
+var S=[
+ ['fever','Температура выше 37,5','Общие',0],['chills','Озноб','Общие',0],['fatigue','Слабость, усталость','Общие',0],['ache','Ломота в теле','Общие',0],
+ ['sweat','Холодный пот','Общие',0],['dizzy','Головокружение','Общие',0],
+ ['cough','Кашель','Дыхание и горло',0],['throat','Боль в горле','Дыхание и горло',0],['runny','Насморк','Дыхание и горло',0],['sneeze','Чихание','Дыхание и горло',0],
+ ['head','Головная боль','Голова',0],['light','Боль от яркого света','Голова',0],['eyes','Зуд, слезящиеся глаза','Голова',0],
+ ['nausea','Тошнота','Живот',0],['vomit','Рвота','Живот',0],['diarr','Диарея','Живот',0],['abd','Боль в животе','Живот',0],['abdR','Боль внизу живота справа','Живот',0],['heart','Изжога','Живот',0],
+ ['urin','Жжение при мочеиспускании','Мочеиспускание',0],['freq','Частое мочеиспускание','Мочеиспускание',0],
+ ['thirst','Сильная жажда','Сахар и давление',0],['shake','Дрожь и сильный голод','Сахар и давление',0],['bp','Высокое давление по тонометру','Сахар и давление',0],['rash','Сыпь на коже','Кожа',0],
+ ['chest','Сильная боль или давление в груди','Опасные признаки',1],['breath','Тяжело дышать, не хватает воздуха','Опасные признаки',1],
+ ['faint','Потеря сознания','Опасные признаки',1],['half','Онемение или слабость с одной стороны, нарушение речи, перекос лица','Опасные признаки',1],
+ ['bleed','Кровь в рвоте или чёрный стул','Опасные признаки',1],['seiz','Судороги','Опасные признаки',1],['stiff','Ригидность шеи: нельзя прижать подбородок к груди','Опасные признаки',1],
+ ['thund','Внезапная очень сильная головная боль','Опасные признаки',1]
+];
+var C=[
+ {n:'ОРВИ, простуда',l:'mild',s:{runny:3,sneeze:2,throat:2,cough:2,fever:1,fatigue:1,ache:1},
+  d:'Вирусная инфекция верхних дыхательных путей. Обычно проходит за 5–7 дней.',
+  do:['Больше тёплого питья и отдых','Проветривайте комнату, увлажняйте воздух','К врачу, если температура держится больше 3 дней или стало хуже'],
+  m:['Солевые капли или спрей для носа','Парацетамол или ибупрофен при высокой температуре и боли (по инструкции)','Леденцы или полоскание при боли в горле']},
+ {n:'Грипп',l:'doctor',s:{fever:3,chills:2,ache:3,head:1,cough:2,fatigue:2},
+  d:'Начинается резко: высокая температура, ломота, слабость. Нужен осмотр врача, особенно при хронических болезнях.',
+  do:['Оставайтесь дома и пейте больше жидкости','Обратитесь к врачу: противовирусное назначают в первые дни болезни','Вызывайте скорую при затруднённом дыхании'],
+  m:['Жаропонижающее по инструкции (парацетамол или ибупрофен)','Противовирусные препараты назначает врач']},
+ {n:'Ангина (тонзиллит)',l:'doctor',s:{throat:4,fever:3,head:1,fatigue:1},
+  d:'Воспаление миндалин, часто с высокой температурой. Бактериальную ангину лечат антибиотиком по назначению врача.',
+  do:['Запишитесь к врачу в ближайшие день-два','Не принимайте антибиотики самостоятельно','Тёплое питьё, полоскание горла'],
+  m:['Антибиотики только по назначению врача','Леденцы и спреи для горла для облегчения боли']},
+ {n:'Бронхит',l:'doctor',s:{cough:4,fatigue:1,fever:1,breath:1},
+  d:'Воспаление бронхов, обычно с затяжным кашлем. Кашель дольше 2–3 недель повод для осмотра.',
+  do:['Тёплое питьё, влажный воздух','Покажитесь врачу, если кашель дольше недели или есть температура','Не курите и избегайте дыма'],
+  m:['Препараты от кашля подбирает врач или фармацевт по типу кашля (сухой или влажный)']},
+ {n:'Аллергия',l:'mild',s:{eyes:3,sneeze:3,runny:2,rash:2,cough:1},
+  d:'Реакция на пыльцу, пыль, шерсть или пищу. Если есть отёк лица или трудно дышать, это срочно.',
+  do:['Избегайте вещества, которое вызывает реакцию','Промывайте нос и глаза, делайте влажную уборку','Запишитесь к аллергологу, если повторяется'],
+  m:['Антигистаминные препараты (по инструкции, подбор лучше согласовать с врачом)','Солевой раствор для промывания носа']},
+ {n:'Гастроэнтерит, пищевое отравление',l:'doctor',s:{nausea:3,vomit:3,diarr:3,abd:2,fever:1},
+  d:'Расстройство желудка и кишечника. Главная опасность в потере жидкости.',
+  do:['Пейте маленькими глотками, лучше регидратационные растворы','Лёгкая еда, когда пройдёт тошнота','К врачу, если нет улучшения за сутки, есть температура или признаки обезвоживания'],
+  m:['Регидратационные растворы из аптеки','Сорбенты по инструкции']},
+ {n:'Гастрит, изжога',l:'doctor',s:{heart:4,abd:2,nausea:2},
+  d:'Раздражение слизистой желудка. При частых симптомах нужен осмотр.',
+  do:['Дробное питание, без острого, жирного и кофе','Не ложитесь сразу после еды','Покажитесь терапевту или гастроэнтерологу'],
+  m:['Антациды по инструкции для облегчения изжоги']},
+ {n:'Мигрень',l:'doctor',s:{head:3,nausea:2,light:3,dizzy:1},
+  d:'Приступообразная сильная головная боль, часто с непереносимостью света.',
+  do:['Тёмная тихая комната, прохладный компресс','Ведите дневник приступов','Обратитесь к неврологу, если приступы частые'],
+  m:['Обезболивающее по инструкции в начале приступа','Специальные препараты от мигрени назначает врач']},
+ {n:'Цистит',l:'doctor',s:{urin:5,freq:3,abd:1},
+  d:'Воспаление мочевого пузыря. Лечение подбирает врач, обычно после анализа мочи.',
+  do:['Обратитесь к врачу в ближайшие дни','Много питья','Срочно, если появилась температура или боль в пояснице'],
+  m:['Антибиотики только по назначению врача']},
+ {n:'Повышенный сахар (гипергликемия)',l:'doctor',s:{thirst:4,freq:3,fatigue:2,nausea:1,dizzy:1},
+  d:'Сильная жажда и частое мочеиспускание могут говорить о высоком уровне сахара. Если у вас диабет, измерьте сахар сейчас.',
+  do:['Измерьте глюкозу, если есть глюкометр','Действуйте по плану, который дал ваш врач','Срочно к врачу, если сахар очень высокий, есть рвота или сонливость'],
+  m:[]},
+ {n:'Низкий сахар (гипогликемия)',l:'urgent',s:{shake:4,sweat:2,dizzy:2,head:1,fatigue:1},
+  d:'Дрожь, голод, холодный пот. У людей с диабетом это может быть опасно.',
+  do:['Если у вас диабет, измерьте сахар и действуйте по рекомендации врача (обычно нужны быстрые углеводы)','Попросите кого-то побыть рядом и сообщите близким','Если не становится лучше или есть спутанность сознания, вызывайте 103'],
+  m:[]},
+ {n:'Высокое давление, гипертонический криз',l:'urgent',s:{bp:4,head:2,dizzy:2,nausea:1,chest:1},
+  d:'Резкий подъём давления с головной болью и головокружением. Требует срочной оценки.',
+  do:['Сядьте, успокойтесь, измерьте давление ещё раз через 5–10 минут','Примите назначенное врачом лекарство, если оно у вас есть','Вызывайте 103, если боль в груди, трудно дышать, речь нарушена или давление не снижается'],
+  m:[]},
+ {n:'Аппендицит',l:'urgent',s:{abdR:5,nausea:2,vomit:1,fever:2,abd:1},
+  d:'Воспаление аппендикса. Нужна срочная очная оценка хирургом.',
+  do:['Не ешьте и не пейте, не греете живот','Срочно в приёмное отделение или вызовите 103','Не принимайте обезболивающее до осмотра, оно может скрыть картину'],
+  m:[]},
+ {n:'Пневмония (воспаление лёгких)',l:'urgent',s:{fever:3,cough:3,breath:3,fatigue:1,chills:1,chest:1},
+  d:'Инфекция лёгких: температура, кашель, одышка. Требует срочного осмотра и рентгена.',
+  do:['Срочно обратитесь к врачу, не откладывайте','Вызывайте 103 при сильной одышке или синюшности губ','Не лечитесь самостоятельно антибиотиками'],
+  m:[]},
+ {n:'Возможный инфаркт',l:'emergency',s:{chest:6,breath:2,sweat:3,dizzy:1,nausea:1},
+  d:'Боль или давление в груди с потом и одышкой могут быть признаком сердечного приступа.',
+  do:['Немедленно вызывайте 103 или 112','Сядьте, расстегните тугую одежду, не двигайтесь','Не ждите, пока пройдёт само'],m:[]},
+ {n:'Возможный инсульт',l:'emergency',s:{half:7,thund:2,dizzy:1,faint:1},
+  d:'Онемение с одной стороны, перекос лица и нарушение речи требуют помощи в первые минуты.',
+  do:['Немедленно вызывайте 103 или 112','Запомните время начала симптомов','Не давайте еду, питьё и лекарства'],m:[]},
+ {n:'Возможный менингит',l:'emergency',s:{fever:3,stiff:6,light:2,head:2,vomit:1},
+  d:'Температура и скованность шеи вместе опасны и требуют неотложной помощи.',
+  do:['Немедленно вызывайте 103 или 112','Не ждите появления сыпи','Не давайте жаропонижающее до осмотра, если можно ждать скорую'],m:[]}
+];
+var LV={mild:'Можно лечить дома',doctor:'Нужен врач',urgent:'Срочно к врачу',emergency:'Опасно: скорая'};
+var sel={};
+(function build(){
+  var box=$('symBox'),g='',html='';
+  S.forEach(function(s){
+    if(s[2]!==g){if(g)html+='</div>';g=s[2];html+='<div class="group-title">'+g+'</div><div class="chips">'}
+    html+='<label class="chip'+(s[3]?' red':'')+'"><input type="checkbox" value="'+s[0]+'"><span>'+s[1]+'</span></label>';
+  });
+  box.innerHTML=html+'</div>';
+  box.addEventListener('change',function(e){
+    if(e.target.checked)sel[e.target.value]=1;else delete sel[e.target.value];
+    $('cnt').textContent='Выбрано: '+Object.keys(sel).length;
+  });
+})();
+$('clr').addEventListener('click',function(){
+  sel={};document.querySelectorAll('#symBox input').forEach(function(i){i.checked=false});
+  $('cnt').textContent='Выбрано: 0';$('out').innerHTML='';
+});
+$('go').addEventListener('click',function(){
+  var ids=Object.keys(sel),out=$('out'),child=$('who').value==='child';
+  if(!ids.length){out.innerHTML='<div class="alert info"><strong>Отметьте хотя бы один симптом</strong></div>';return}
+  var red=S.filter(function(s){return s[3]&&sel[s[0]]});
+  var html='';
+  if(red.length){
+    html+='<div class="alert bad" role="alert"><strong>Вам немедленно нужно идти к врачу! Это опасно.</strong>'+
+      '<p>Вы отметили опасный признак: '+red.map(function(r){return esc(r[1].toLowerCase())}).join('; ')+'. Не ждите, пока пройдёт само.</p>'+
+      '<div class="row" style="margin-top:6px"><a href="tel:103">Скорая: 103</a><a href="tel:112">Единый номер: 112</a><a href="#map">Найти больницу</a></div>'+
+      '<p class="small">Если ссылка для звонка не работает, наберите номер вручную на телефоне.</p></div>';
+  }
+  var res=C.map(function(c){
+    var tot=0,m=0,cnt=0;
+    Object.keys(c.s).forEach(function(k){tot+=c.s[k];if(sel[k]){m+=c.s[k];cnt++}});
+    return {c:c,score:cnt?(m/tot)*0.6+(cnt/ids.length)*0.4:0,cnt:cnt};
+  }).filter(function(r){return r.cnt>0&&r.score>=0.25});
+  var order={emergency:0,urgent:1,doctor:2,mild:3};
+  res.sort(function(a,b){return b.score-a.score});
+  res=res.slice(0,4);
+  if(!red.length){
+    var top=res[0];
+    if(top&&(top.c.l==='urgent')&&top.score>=0.45)
+      html+='<div class="alert warn"><strong>Обратитесь к врачу срочно, сегодня</strong><p>Среди вероятных состояний есть то, что нельзя откладывать. При ухудшении звоните 103.</p></div>';
+    else if(top&&top.c.l==='emergency')
+      html+='<div class="alert bad" role="alert"><strong>Вам немедленно нужно идти к врачу! Это опасно.</strong><p>Звоните 103 или 112.</p></div>';
+  }
+  if(!res.length){
+    html+='<div class="alert info"><strong>Подходящих состояний не найдено</strong><p>Добавьте больше симптомов или обратитесь к терапевту. Если самочувствие ухудшается, не ждите.</p></div>';
+  }
+  res.forEach(function(r){
+    var c=r.c,pct=Math.round(Math.min(1,r.score)*100);
+    var lab=r.score>=0.6?'высокое совпадение':r.score>=0.4?'среднее совпадение':'низкое совпадение';
+    html+='<article class="res"><header><h3>'+c.n+'</h3><span class="badge '+c.l+'">'+LV[c.l]+'</span></header>'+
+      '<div class="meter" role="img" aria-label="'+lab+'"><i style="width:'+pct+'%"></i></div><div class="small muted">'+lab+'</div>'+
+      '<p>'+c.d+'</p><div class="lbl">Что делать</div><ul>'+c.do.map(function(x){return '<li>'+x+'</li>'}).join('')+'</ul>';
+    if(c.m&&c.m.length){
+      if(child)html+='<div class="lbl">Лекарства</div><p class="small muted">Детям лекарства и дозы назначает только врач. Покажите ребёнка педиатру.</p>';
+      else html+='<div class="lbl">Что обычно применяют</div><ul>'+c.m.map(function(x){return '<li>'+x+'</li>'}).join('')+'</ul><p class="small muted">Только по инструкции. Если есть хронические болезни, аллергия, беременность или вы принимаете другие лекарства, сначала посоветуйтесь с врачом или фармацевтом.</p>';
+    }
+    html+='</article>';
+  });
+  var pr=store.get('profile',null);
+  if(pr&&pr.chronic&&pr.chronic.length)html+='<div class="alert info"><strong>С учётом вашего профиля</strong><p class="small">У вас указано: '+pr.chronic.map(esc).join(', ')+'. При этих состояниях симптомы могут протекать тяжелее, поэтому не откладывайте визит к врачу.</p></div>';
+  html+='<p class="small muted">Длительность: '+esc($('dur').value.toLowerCase())+'. Результат ориентировочный и не является диагнозом.</p>';
+  out.innerHTML=html;
+  out.scrollIntoView({behavior:'smooth',block:'start'});
+});
+
+/* ---------- map ---------- */
+var T={h:{n:'Больница',c:'#b0463d'},k:{n:'Поликлиника',c:'#3d8a85'},a:{n:'Аптека 24/7',c:'#a8741c'},s:{n:'Скорая',c:'#4f7fa3'}};
+var P=[
+ {id:1,t:'h',n:'Городская больница (пример)',x:300,y:150,h:'Круглосуточно',d:'Приёмное отделение, экстренная помощь'},
+ {id:2,t:'h',n:'Областная больница (пример)',x:470,y:90,h:'Круглосуточно',d:'Многопрофильная, стационар'},
+ {id:3,t:'k',n:'Поликлиника №1 (пример)',x:150,y:230,h:'8:00–20:00',d:'Терапевт, анализы, справки'},
+ {id:4,t:'k',n:'Семейная поликлиника (пример)',x:420,y:290,h:'8:00–18:00',d:'Приём по записи'},
+ {id:5,t:'a',n:'Аптека круглосуточно (пример)',x:230,y:120,h:'Круглосуточно',d:'Лекарства без рецепта'},
+ {id:6,t:'a',n:'Аптека у остановки (пример)',x:360,y:230,h:'8:00–23:00',d:'Лекарства и измерительные приборы'},
+ {id:7,t:'s',n:'Станция скорой помощи (пример)',x:90,y:110,h:'Круглосуточно',d:'Вызов по 103'}
+];
+var mapF={h:1,k:1,a:1,s:1},selP=1,mapBuilt=false;
+function drawMap(){
+  if(!mapBuilt){
+    var f='';Object.keys(T).forEach(function(k){f+='<label class="chip"><input type="checkbox" data-k="'+k+'" checked><span>'+T[k].n+'</span></label>'});
+    $('mapFilter').innerHTML=f;
+    $('mapFilter').addEventListener('change',function(e){var k=e.target.dataset.k;if(e.target.checked)mapF[k]=1;else delete mapF[k];drawMap()});
+    $('legend').innerHTML=Object.keys(T).map(function(k){return '<span><i style="background:'+T[k].c+'"></i>'+T[k].n+'</span>'}).join('')+'<span><i style="background:var(--fg)"></i>Вы здесь</span>';
+    mapBuilt=true;
+  }
+  var v=P.filter(function(p){return mapF[p.t]});
+  if(!v.some(function(p){return p.id===selP}))selP=v.length?v[0].id:0;
+  var svg='<rect width="600" height="400" fill="var(--map-land)"/>'+
+   '<path d="M0 310 C120 280 220 340 330 310 S520 280 600 320 L600 400 L0 400Z" fill="var(--map-water)"/>'+
+   '<rect x="40" y="170" width="70" height="40" rx="10" fill="var(--map-park)"/><rect x="480" y="190" width="80" height="50" rx="10" fill="var(--map-park)"/>'+
+   '<g stroke="var(--map-road)" stroke-width="9" stroke-linecap="round" fill="none"><path d="M0 200H600"/><path d="M0 100H600"/><path d="M200 0V300"/><path d="M400 0V300"/><path d="M0 40L600 260" stroke-width="6"/></g>'+
+   '<g stroke="var(--map-road)" stroke-width="4" fill="none"><path d="M100 0V300"/><path d="M300 0V300"/><path d="M500 0V300"/><path d="M0 150H600"/><path d="M0 255H600"/></g>';
+  svg+='<g><circle cx="300" cy="200" r="9" fill="var(--fg)" stroke="var(--surface)" stroke-width="3"/><text x="300" y="224" text-anchor="middle" font-size="12" font-weight="600" fill="var(--fg)">Вы здесь</text></g>';
+  v.forEach(function(p){
+    svg+='<g class="pt'+(p.id===selP?' sel':'')+'" tabindex="0" role="button" data-id="'+p.id+'" aria-label="'+esc(p.n)+'">'+
+      '<circle class="ring" cx="'+p.x+'" cy="'+p.y+'" r="17" fill="'+T[p.t].c+'" stroke="var(--surface)" stroke-width="2"/>'+
+      '<path d="M'+(p.x-2.5)+' '+(p.y-8)+'h5v5.5h5.5v5h-5.5v5.5h-5v-5.5h-5.5v-5h5.5z" fill="#fff"/></g>';
+  });
+  $('map').innerHTML=svg;
+  $('map').querySelectorAll('.pt').forEach(function(g){
+    g.addEventListener('click',function(){selP=+g.dataset.id;drawMap()});
+    g.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();selP=+g.dataset.id;drawMap()}});
+  });
+  var cur=P.filter(function(p){return p.id===selP})[0];
+  $('mapInfo').innerHTML=cur?'<h3>'+esc(cur.n)+'</h3><p class="muted small" style="margin:4px 0 8px">'+T[cur.t].n+' · '+cur.h+'</p><p>'+esc(cur.d)+'</p><p class="small muted" style="margin-top:8px">Пример расположения, адрес не указан.</p>':'<p class="muted">Включите хотя бы один тип точек.</p>';
+  $('mapList').innerHTML=v.map(function(p){return '<button type="button" data-id="'+p.id+'" aria-pressed="'+(p.id===selP)+'"><span><b>'+esc(p.n)+'</b></span><span class="muted small">'+T[p.t].n+' · '+p.h+'</span></button>'}).join('');
+  $('mapList').querySelectorAll('button').forEach(function(b){b.addEventListener('click',function(){selP=+b.dataset.id;drawMap()})});
+}
+
+/* ---------- reminders ---------- */
+var DN=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
+$('days').innerHTML=DN.map(function(d,i){return '<label><input type="checkbox" value="'+i+'" checked><span>'+d+'</span></label>'}).join('');
+var rem=store.get('rem',[]);
+document.querySelectorAll('[data-preset]').forEach(function(b){b.addEventListener('click',function(){
+  $('rn').value=b.dataset.preset;$('rn').focus();
+  if(b.dataset.preset==='Инсулин')$('rd').value='Доза как назначил врач';
+})});
+$('remForm').addEventListener('submit',function(e){
+  e.preventDefault();
+  var n=$('rn').value.trim();
+  if(!n){$('rnErr').textContent='Введите название';$('rn').classList.add('bad');return}
+  $('rnErr').textContent='';$('rn').classList.remove('bad');
+  var days=[];document.querySelectorAll('#days input:checked').forEach(function(i){days.push(+i.value)});
+  if(!days.length){$('rnErr').textContent='Выберите хотя бы один день';return}
+  rem.push({id:Date.now(),n:n,t:$('rt').value||'08:00',d:$('rd').value.trim(),days:days,taken:{}});
+  store.set('rem',rem);$('rn').value='';$('rd').value='';renderRem();checkDue();
+});
+function dayIdx(d){return (d.getDay()+6)%7}
+function renderRem(){
+  var box=$('remList');
+  if(!rem.length){box.innerHTML='<div class="card muted">Пока нет напоминаний. Добавьте первое выше, например «Инсулин» или «Замер сахара».</div>';return}
+  box.innerHTML=rem.slice().sort(function(a,b){return a.t<b.t?-1:1}).map(function(r){
+    return '<div class="item"><div><b>'+r.t+'</b> · '+esc(r.n)+(r.d?'<div class="small muted">'+esc(r.d)+'</div>':'')+
+      '<div class="small muted">'+r.days.map(function(i){return DN[i]}).join(', ')+'</div></div>'+
+      '<button class="btn small ghost" data-del="'+r.id+'" type="button">Удалить</button></div>'}).join('');
+  box.querySelectorAll('[data-del]').forEach(function(b){b.addEventListener('click',function(){
+    rem=rem.filter(function(r){return r.id!==+b.dataset.del});store.set('rem',rem);renderRem();checkDue()})});
+}
+function checkDue(){
+  var now=new Date(),td=today(),di=dayIdx(now),cur=hm(now);
+  var due=rem.filter(function(r){return r.days.indexOf(di)>=0&&r.t<=cur&&!r.taken[td]});
+  var box=$('dueBox');
+  if(!due.length){box.hidden=true;box.innerHTML='';document.title='MEDIBOT';return}
+  document.title='(!) MEDIBOT';
+  box.hidden=false;
+  box.innerHTML='<div class="alert warn" role="alert"><strong>Пора принять или измерить</strong>'+due.map(function(r){
+    return '<div class="row" style="justify-content:space-between"><span><b>'+r.t+'</b> · '+esc(r.n)+(r.d?' ('+esc(r.d)+')':'')+'</span><button class="btn small" data-ok="'+r.id+'" type="button">Сделано</button></div>'}).join('')+'</div>';
+  box.querySelectorAll('[data-ok]').forEach(function(b){b.addEventListener('click',function(){
+    rem.forEach(function(r){if(r.id===+b.dataset.ok)r.taken[td]=1});store.set('rem',rem);checkDue()})});
+}
+
+/* ---------- safe ---------- */
+var safe=store.get('safe',{log:[],due:'21:00',on:false});
+$('due').value=safe.due;$('dueOn').checked=safe.on;
+function saveSafe(){store.set('safe',safe)}
+$('due').addEventListener('change',function(){safe.due=$('due').value||'21:00';saveSafe();renderSafe()});
+$('dueOn').addEventListener('change',function(){safe.on=$('dueOn').checked;saveSafe();renderSafe()});
+$('safeBtn').addEventListener('click',function(){
+  var d=new Date();
+  safe.log.unshift({d:today(),t:hm(d),st:$('st').value,n:$('sn').value.trim()});
+  safe.log=safe.log.slice(0,15);$('sn').value='';saveSafe();renderSafe();
+});
+function renderSafe(){
+  var now=new Date(),td=today(),done=safe.log.filter(function(l){return l.d===td})[0];
+  var s=$('safeStatus'),pr=store.get('profile',null);
+  var phone=pr&&pr.ePhone?esc(pr.ePhone):'';
+  if(done)s.innerHTML='<div class="alert ok"><strong>Сегодня вы отметились в '+done.t+'</strong><p>'+esc(done.st)+(done.n?'. '+esc(done.n):'')+'</p></div>';
+  else if(safe.on&&hm(now)>safe.due)s.innerHTML='<div class="alert bad" role="alert"><strong>Вы не отметились вовремя</strong><p>Контрольное время '+safe.due+' прошло. Нажмите «Я в безопасности», если всё хорошо.'+(phone?' Контакт на случай тревоги: '+phone+'.':'')+'</p></div>';
+  else s.innerHTML='<div class="alert info"><strong>Сегодня отметки ещё нет</strong><p>'+(safe.on?'Отметьтесь до '+safe.due+'.':'Нажмите кнопку ниже, когда будете в безопасности.')+'</p></div>';
+  $('safeLog').innerHTML=safe.log.length?'<h3>История отметок</h3>'+safe.log.map(function(l){
+    return '<div class="item"><span><span class="dot"></span><b>'+l.d.split('-').reverse().join('.')+' '+l.t+'</b> · '+esc(l.st)+'</span>'+(l.n?'<span class="muted small">'+esc(l.n)+'</span>':'')+'</div>'}).join(''):'';
+}
+
+/* ---------- profile ---------- */
+var CH=['Диабет','Гипертония','Астма','Аллергия','Болезнь сердца','Другое хроническое'];
+$('chronic').innerHTML=CH.map(function(c){return '<label class="chip"><input type="checkbox" value="'+c+'"><span>'+c+'</span></label>'}).join('');
+function loadProfile(){
+  var p=store.get('profile',null);if(!p)return;
+  $('pName').value=p.name||'';$('pPhone').value=p.phone||'';$('pMail').value=p.mail||'';$('pCard').value=p.card||'';
+  $('pAll').value=p.allergy||'';$('eName').value=p.eName||'';$('ePhone').value=p.ePhone||'';
+  document.querySelectorAll('#chronic input').forEach(function(i){i.checked=(p.chronic||[]).indexOf(i.value)>=0});
+}
+function okPhone(v){return !v||/^\+?[0-9\s()\-]{10,16}$/.test(v)}
+function okMail(v){return !v||/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)}
+$('pf').addEventListener('submit',function(e){
+  e.preventDefault();
+  var bad=false;
+  [['pPhone','pPhoneErr',okPhone,'Введите номер, например +7 777 123 45 67'],['pMail','pMailErr',okMail,'Проверьте адрес почты'],['ePhone','ePhoneErr',okPhone,'Введите номер, например +7 777 123 45 67']].forEach(function(r){
+    var ok=r[2]($(r[0]).value.trim());$(r[1]).textContent=ok?'':r[3];$(r[0]).classList.toggle('bad',!ok);if(!ok)bad=true});
+  if(bad){$('pfOk').textContent='';return}
+  var ch=[];document.querySelectorAll('#chronic input:checked').forEach(function(i){ch.push(i.value)});
+  store.set('profile',{name:$('pName').value.trim(),phone:$('pPhone').value.trim(),mail:$('pMail').value.trim(),card:$('pCard').value.trim(),
+    allergy:$('pAll').value.trim(),eName:$('eName').value.trim(),ePhone:$('ePhone').value.trim(),chronic:ch});
+  $('pfOk').textContent='Профиль сохранён в этом браузере';
+  if(ch.indexOf('Диабет')>=0&&!rem.some(function(r){return /инсулин/i.test(r.n)}))$('pfOk').textContent+='. Для диабета можно добавить напоминание об инсулине во вкладке «Напоминания».';
+});
+
+/* ---------- init ---------- */
+loadProfile();renderRem();checkDue();setInterval(checkDue,30000);route();
+})();
+</script>
+
+</body></html>
